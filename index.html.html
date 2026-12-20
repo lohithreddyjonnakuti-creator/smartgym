@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SMARTGYM – Gym crowd and equipment wait estimator</title>
+<meta name="claude:search" content="SMARTGYM is a student project site with a working calculator that estimates gym occupancy, crowd level (low, moderate, high) and equipment waiting time, and suggests quieter time slots. It also presents the problem statement, algorithm, pseudocode, test cases and limitations. Light concrete look with plate-blue accents. Also called a gym crowd tracker or queue estimator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#e9eae6;--panel:#f6f6f3;--ink:#1a1e24;--mute:#58606a;--line:#c9cbc4;--blue:#2347c9;--low:#2f7d4f;--mod:#b87a00;--high:#c23a2b;--slot:#d3d5ce;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#15181c;--panel:#1e2227;--ink:#eceee9;--mute:#9aa2ac;--line:#343a42;--blue:#7d97ff;--low:#5fc18a;--mod:#e5b04a;--high:#ff7d6b;--slot:#2d333a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#15181c;--panel:#1e2227;--ink:#eceee9;--mute:#9aa2ac;--line:#343a42;--blue:#7d97ff;--low:#5fc18a;--mod:#e5b04a;--high:#ff7d6b;--slot:#2d333a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Archivo,system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(44px,9vw,92px);letter-spacing:-.03em}
+h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.02em;margin-bottom:14px}
+h3{font-size:18px;margin-bottom:6px}
+header{padding:56px 0 28px}
+.lead{max-width:60ch;font-size:19px;color:var(--mute);margin:16px 0 0}
+section{padding:40px 0;border-top:1px solid var(--line)}
+p{max-width:68ch;margin:0 0 12px}
+.tool{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.tool{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:10px}
+input,select{display:block;width:100%;margin-top:4px;padding:9px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.rack{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:14px 0 8px}
+.rack i{height:26px;background:var(--slot);border-radius:2px}
+.rack i.on{background:var(--c,var(--blue))}
+.big{font-size:56px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.tag{display:inline-block;font-weight:600;padding:3px 10px;border-radius:3px;color:#fff;background:var(--c,var(--mute))}
+.err{color:var(--high);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.scroll{overflow-x:auto}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;overflow-x:auto;font:13.5px/1.55 ui-monospace,Menlo,Consolas,monospace}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+ul{margin:0;padding-left:20px;max-width:68ch}li{margin-bottom:6px}
+.pass{color:var(--low);font-weight:600}.fail{color:var(--high);font-weight:600}
+button{font:600 15px Archivo,sans-serif;background:var(--blue);color:#fff;border:0;border-radius:4px;padding:10px 16px;cursor:pointer}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button{color:#10131a}}
+:root[data-theme="dark"] button{color:#10131a}
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;gap:18px;align-items:center;overflow-x:auto;padding-top:10px;padding-bottom:10px;white-space:nowrap}
+.nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}.nav a:hover{color:var(--blue)}
+.nav button{margin-left:auto}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button.ghost,:root button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);padding:6px 12px;font-size:14px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+tr.worst{background:color-mix(in srgb,var(--high) 16%,transparent)}
+td input{margin:0;min-width:64px}
+svg text{fill:var(--ink);font:12px Archivo,sans-serif}svg rect{fill:var(--panel);stroke:var(--line)}svg .err rect{stroke:var(--high)}svg line,svg path{stroke:var(--mute);fill:none}svg .lbl{fill:var(--mute);font-size:11px}
+.flow{max-width:440px;width:100%}
+footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.best{background:color-mix(in srgb,var(--low) 18%,transparent)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>SMARTGYM</h1>
+<p class="lead">Know how busy the gym is and how long you’ll wait for a machine, before you leave home. A Unit V team project for Introduction to Problem Solving (25ESCS01), JAIN (Deemed to be University).</p>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="wrap"><a href="#tool">Estimator</a><a href="#slots">Quiet times</a><a href="#equip">All equipment</a><a href="#problem">Problem</a><a href="#design">Design</a><a href="#algo">Algorithm</a><a href="#flow">Flowchart</a><a href="#present">Presentation</a><button class="ghost" id="themeBtn" type="button">Dark / light</button></div></nav>
+<main class="wrap">
+<section id="tool">
+<h2>Try the estimator</h2>
+<p>Enter the numbers a gym would have at the door and on the floor. The results use the final refined algorithm from the Solution Design Document.</p>
+<div class="tool">
+<div class="panel">
+<h3>Crowd level</h3>
+<div class="presets"><button class="ghost" type="button" data-p="100,20,10,4">Quiet midday</button><button class="ghost" type="button" data-p="100,60,30,5">Evening rush</button><button class="ghost" type="button" data-p="40,20,12,2">Small gym</button></div>
+<div class="row">
+<label>Gym capacity<input id="cap" type="number" value="100"></label>
+<label>Previous occupancy<input id="prev" type="number" value="30"></label>
+<label>Entries<input id="ent" type="number" value="15"></label>
+<label>Exits<input id="ext" type="number" value="5"></label>
+</div>
+<div id="crowdOut" aria-live="polite"></div>
+</div>
+<div class="panel">
+<h3>Equipment wait</h3>
+<label>Equipment type<input id="eq" type="text" value="Treadmill"></label>
+<div class="row">
+<label>Total units<input id="tot" type="number" value="4"></label>
+<label>Unavailable units<input id="una" type="number" value="1"></label>
+<label>Members waiting<input id="wait" type="number" value="4"></label>
+<label>Avg. use (minutes)<input id="dur" type="number" value="10"></label>
+</div>
+<div id="waitOut" aria-live="polite"></div>
+</div>
+</div>
+</section>
+
+<section id="slots">
+<h2>Find a quieter time</h2>
+<p>Approach B averages past occupancy for a time slot, then blends it with the current count: predicted = (historical average + current) ÷ 2. The history below is sample data you can edit (readings separated by commas), because we did not have access to real gym records.</p>
+<div class="panel scroll">
+<table id="slotTable"><thead><tr><th>Slot</th><th>Past readings</th><th>Average</th><th>Predicted crowd</th></tr></thead><tbody></tbody></table>
+</div>
+<p id="slotOut" style="margin-top:14px"></p>
+</section>
+
+<section id="equip">
+<h2>Which machine has the longest queue?</h2>
+<p>Fill in each equipment type and the page works out the wait for all of them. This answers the question our observers kept raising: where does the waiting actually happen? The sample numbers are editable.</p>
+<div class="panel scroll"><table id="eqTable"><thead><tr><th>Equipment</th><th>Total</th><th>Unavailable</th><th>Waiting</th><th>Avg. use (min)</th><th>Estimated wait</th></tr></thead><tbody></tbody></table></div>
+<p id="eqOut" style="margin-top:14px"></p>
+</section>
+
+<section id="problem">
+<h2>The problem</h2>
+<p>Gym members visiting during peak hours often face overcrowding and long waits for equipment. Smaller gyms feel this more because they have fewer machines. Members can’t see the current crowd, which machines are free, or how long a wait to expect, so they lose time and struggle to plan a workout.</p>
+<h3>Observation (simulated, Cult Fitness)</h3>
+<p>Each of us observed separately: Akshay on overall crowd and space, Anka on equipment queues, Lohith on gym size, peak hours and member experience. All three saw that waiting appears when several people want the same type of machine, and that mornings (around 6:30–7:15 AM) and evenings (around 6:45–7:30 PM) look busiest. The takeaway: headcount alone doesn’t explain waiting. Equipment units and demand for each machine matter too.</p>
+<div class="grid2" style="margin-top:16px">
+<div class="panel"><h3>What it covers</h3><ul><li>Gym occupancy and crowd level</li><li>Waiting time for each equipment type</li><li>Suggested less-crowded time slots</li></ul></div>
+<div class="panel"><h3>What it leaves out</h3><ul><li>Membership and payments</li><li>Face or fingerprint recognition, personal data</li><li>Controlling machines, medical or fitness advice</li><li>Guaranteed waiting times, private Cult Fitness records</li></ul></div>
+</div>
+</section>
+
+<section id="design">
+<h2>How we designed it</h2>
+<p>We split the problem into four parts: calculate occupancy, classify the crowd level, calculate equipment waiting time, and find quieter periods from history.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Approach A</th><th>Approach B</th></tr>
+<tr><td>Core logic</td><td>Current values and formulas</td><td>Historical averages plus current occupancy</td></tr>
+<tr><td>Strength</td><td>Simple and easy to build</td><td>Shows patterns across time slots</td></tr>
+<tr><td>Weakness</td><td>Can’t predict future crowds</td><td>Needs enough past data</td></tr>
+<tr><td>Decision</td><td>Core of the system</td><td>Added for time-slot suggestions</td></tr>
+</table></div>
+<h3 style="margin-top:22px">What the AI missed</h3>
+<p>We asked an AI to propose a third approach and checked it against five questions (who, what, boundary, logic, hidden assumptions). It was reasonable but ignored machines that are broken or in use. We fixed that by using <b>available = total − unavailable</b> in the waiting formula.</p>
+<h3>Why not just count people?</h3>
+<p>30 people in a gym built for 40 is 75% full. The same 30 in a gym for 100 is 30% full. Capacity changes the meaning of the count, so we rejected headcount alone.</p>
+</section>
+
+<section id="algo">
+<h2>Final algorithm</h2>
+<div class="grid2">
+<pre>BEGIN
+ INPUT gym_capacity, previous_occupancy,
+       entries, exits
+ current_occupancy =
+   previous_occupancy + entries - exits
+ IF gym_capacity <= 0
+   OUTPUT "Invalid capacity"
+ ELSE IF current_occupancy < 0 OR
+         current_occupancy > gym_capacity
+   OUTPUT "Invalid occupancy"
+ ELSE
+   crowd_percentage =
+     current_occupancy / gym_capacity * 100
+   IF crowd_percentage < 40: "Low crowd"
+   ELSE IF crowd_percentage < 70: "Moderate crowd"
+   ELSE: "High crowd"
+   INPUT equipment_type, total_equipment,
+         unavailable_equipment,
+         members_waiting, average_duration
+   available_equipment =
+     total_equipment - unavailable_equipment
+   IF available_equipment <= 0
+     OUTPUT "Equipment unavailable"
+   ELSE IF members_waiting < 0 OR
+           average_duration < 0
+     OUTPUT "Invalid waiting information"
+   ELSE
+     waiting_time =
+       CEILING(members_waiting /
+               available_equipment)
+       * average_duration
+     OUTPUT equipment_type, waiting_time
+ END IF
+END</pre>
+<div>
+<h3>Test cases (run live)</h3>
+<div class="scroll"><table id="tests"><thead><tr><th>Case</th><th>Expected</th><th>Actual</th><th></th></tr></thead><tbody></tbody></table></div>
+<h3 style="margin-top:22px">Known limitations</h3>
+<ul><li>Needs accurate entry and exit counts.</li><li>Assumes similar usage time on every machine.</li><li>Sudden crowd changes can throw off predictions.</li><li>Equipment may become unavailable at any time.</li><li>Time-slot suggestions need enough reliable history.</li><li>Ignores people joining or leaving a queue midway.</li></ul>
+</div>
+</div>
+</section>
+<section id="flow">
+<h2>Flowchart</h2>
+<p>The same logic as the final pseudocode, step by step. Red outlines are the error exits.</p>
+<div id="flowBox"></div>
+</section>
+
+<section id="present">
+<h2>Presentation plan</h2>
+<p>Eight minutes, five phases. Every team member prepares to answer questions on all five.</p>
+<div class="scroll"><table>
+<tr><th>Phase</th><th>Content</th><th>Presenter</th><th>Time</th></tr>
+<tr><td>1. Observation</td><td>The crowd and equipment waiting problem</td><td>Member 1</td><td>1:30</td></tr>
+<tr><td>2. Problem statement</td><td>Who, what, where, why, and the boundary</td><td>To confirm</td><td>1:30</td></tr>
+<tr><td>3. Algorithm</td><td>Decomposition, two approaches, calculations</td><td>Member 2</td><td>2:00</td></tr>
+<tr><td>4. AI evaluation</td><td>Prompt, five-question check, refinement</td><td>Member 3</td><td>1:30</td></tr>
+<tr><td>5. Solution and limits</td><td>Flowchart, output, testing, limitations</td><td>Member 3</td><td>1:30</td></tr>
+</table></div>
+<h3 style="margin-top:22px">Questions we expect</h3>
+<div class="scroll"><table>
+<tr><td><b>Why does capacity matter?</b></td><td>30 people in a 40-capacity gym is 75% full (high). In a 100-capacity gym it’s 30% (low).</td></tr>
+<tr><td><b>Why two approaches?</b></td><td>A gives the current crowd and wait. B uses history to suggest quieter slots. We combined them.</td></tr>
+<tr><td><b>What did the AI miss?</b></td><td>Broken or busy machines. We added available = total − unavailable.</td></tr>
+<tr><td><b>What are the limits?</b></td><td>Waits are estimates. It needs accurate entry and exit counts and assumes similar usage times.</td></tr>
+</table></div>
+</section>
+</main>
+
+<footer><div class="wrap">
+<b>Team</b>: Akshay Karthik K (26BTRGA004), Anka Saju George (26BTRGA010), Jonnakuti Lohith Reddy (26BTRGA044). CSE Gen AI ‘A’. Faculty in-charge: Dr Raj Simha. Observations are simulated, not recorded at Cult Fitness. Results are estimates, not guaranteed waits.
+</div></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const num=id=>parseFloat($(id).value);
+function crowd(cap,prev,ent,ext){
+  const occ=prev+ent-ext;
+  if(!(cap>0))return{err:"Invalid capacity"};
+  if(isNaN(occ)||occ<0||occ>cap)return{err:"Invalid occupancy",occ};
+  const pct=occ/cap*100;
+  const level=pct<40?"Low crowd":pct<70?"Moderate crowd":"High crowd";
+  return{occ,pct,level};
+}
+function wait(tot,una,n,d){
+  const a=tot-una;
+  if(isNaN(a)||a<=0)return{err:"Equipment unavailable"};
+  if(n<0||d<0||isNaN(n)||isNaN(d))return{err:"Invalid waiting information"};
+  return{a,t:Math.ceil(n/a)*d};
+}
+const col=l=>l.startsWith("Low")?"var(--low)":l.startsWith("Mod")?"var(--mod)":"var(--high)";
+function renderCrowd(){
+  const r=crowd(num("cap"),num("prev"),num("ent"),num("ext"));
+  if(r.err){$("crowdOut").innerHTML='<p class="err" style="margin-top:12px">'+r.err+'. Check capacity, previous count, entries and exits.</p>';return}
+  const on=Math.round(r.pct/5),c=col(r.level);
+  let rack="";for(let i=0;i<20;i++)rack+='<i class="'+(i<on?"on":"")+'" style="--c:'+c+'"></i>';
+  $("crowdOut").innerHTML='<div class="rack" role="img" aria-label="'+Math.round(r.pct)+' percent full">'+rack+'</div><div class="big">'+r.pct.toFixed(0)+'%</div><p style="margin-top:8px">'+r.occ+' of '+$("cap").value+' people &nbsp;<span class="tag" style="--c:'+c+'">'+r.level+'</span></p>';
+}
+function renderWait(){
+  const r=wait(num("tot"),num("una"),num("wait"),num("dur"));
+  if(r.err){$("waitOut").innerHTML='<p class="err" style="margin-top:12px">'+r.err+'.</p>';return}
+  $("waitOut").innerHTML='<div class="big" style="margin-top:12px">'+r.t+' min</div><p style="margin-top:8px">Estimated wait for a '+($("eq").value||"machine")+': '+$("wait").value+' waiting across '+r.a+' available units.</p>';
+}
+const slotData=[["6–8 AM","70,82,76"],["10 AM–12 PM","35,42,38"],["12–2 PM","25,30,28"],["2–4 PM","22,28,25"],["6–8 PM","78,90,85"],["8–10 PM","45,52,48"]];
+function buildSlots(){
+  $("slotTable").tBodies[0].innerHTML=slotData.map((s,i)=>'<tr><td>'+s[0]+'</td><td><input aria-label="Readings for '+s[0]+'" data-i="'+i+'" value="'+s[1]+'"></td><td></td><td></td></tr>').join("");
+  document.querySelectorAll("#slotTable input").forEach(e=>e.oninput=renderSlots);
+}
+function renderSlots(){
+  const cap=num("cap"),cur=crowd(cap,num("prev"),num("ent"),num("ext"));
+  if(cur.err){$("slotOut").innerHTML='<span class="err">Fix the crowd inputs above to see predictions.</span>';return}
+  let best=null;
+  [...$("slotTable").tBodies[0].rows].forEach(row=>{
+    const v=row.querySelector("input").value.split(",").map(parseFloat).filter(x=>!isNaN(x));
+    row.classList.remove("best");
+    if(!v.length){row.cells[2].textContent="–";row.cells[3].textContent="Add readings";return}
+    const avg=v.reduce((a,b)=>a+b,0)/v.length,pred=(avg+cur.occ)/2,pct=pred/cap*100;
+    const lvl=pct<40?"Expected low":pct<70?"Expected moderate":"Expected high";
+    row.cells[2].textContent=avg.toFixed(1);
+    row.cells[3].textContent=pct.toFixed(0)+'% · '+lvl;
+    if(!best||pct<best.pct)best={row,pct,name:row.cells[0].textContent};
+  });
+  if(best){best.row.classList.add("best");$("slotOut").innerHTML='Suggested visit time: <b>'+best.name+'</b> (about '+best.pct.toFixed(0)+'% full). This is an estimate based on the readings above.'}
+}
+function runTests(){
+  const T=[
+   ["Normal: cap 100, prev 30, +15, −5","40%; Moderate crowd",()=>crowd(100,30,15,5)],
+   ["Boundary: cap 100, occupancy 70","70%; High crowd",()=>crowd(100,70,0,0)],
+   ["No action: cap 100, prev 35, 0, 0","35%; Low crowd",()=>crowd(100,35,0,0)],
+   ["Edge: cap 40, prev 20, +2, −25","Invalid occupancy",()=>crowd(40,20,2,25)]];
+  $("tests").tBodies[0].innerHTML=T.map(t=>{const r=t[2](),a=r.err?r.err:r.pct.toFixed(0)+"%; "+r.level,ok=a===t[1];
+   return '<tr><td>'+t[0]+'</td><td>'+t[1]+'</td><td>'+a+'</td><td class="'+(ok?"pass":"fail")+'">'+(ok?"Pass":"Fail")+'</td></tr>'}).join("");
+}
+["cap","prev","ent","ext"].forEach(i=>$(i).oninput=()=>{renderCrowd();renderSlots()});
+["eq","tot","una","wait","dur"].forEach(i=>$(i).oninput=renderWait);
+const eqData=[["Treadmill",4,1,6,10],["Exercise bike",5,0,3,12],["Leg press",2,0,5,8],["Cable machine",3,1,4,6]];
+function buildEquip(){
+  $("eqTable").tBodies[0].innerHTML=eqData.map(r=>'<tr><td><input value="'+r[0]+'" aria-label="Equipment name"></td>'+r.slice(1).map(v=>'<td><input type="number" value="'+v+'"></td>').join("")+'<td></td></tr>').join("");
+  document.querySelectorAll("#eqTable input").forEach(e=>e.oninput=renderEquip);
+}
+function renderEquip(){
+  let worst=null;
+  [...$("eqTable").tBodies[0].rows].forEach(row=>{
+    const v=[...row.querySelectorAll("input")].map(i=>i.value);
+    const r=wait(+v[1],+v[2],+v[3],+v[4]);
+    row.classList.remove("worst");
+    if(r.err){row.cells[5].innerHTML='<span class="err">'+r.err+'</span>';return}
+    row.cells[5].textContent=r.t+' min';
+    if(!worst||r.t>worst.t)worst={row,t:r.t,n:v[0]};
+  });
+  if(worst&&worst.t>0){worst.row.classList.add("worst");$("eqOut").innerHTML='Longest wait: <b>'+worst.n+'</b>, about '+worst.t+' minutes.'}
+  else $("eqOut").textContent="No queues right now.";
+}
+function buildFlow(){
+  const F=[["START"],["INPUT capacity, previous, entries, exits"],["occupancy = previous + entries − exits"],["Occupancy valid?","Invalid data"],["crowd % = occupancy ÷ capacity × 100"],["Low <40 · Moderate <70 · High ≥70"],["INPUT equipment, units, queue, time"],["Available units > 0?","Equipment unavailable"],["wait = ⌈waiting ÷ available⌉ × duration"],["OUTPUT crowd, wait, suggested slot"]];
+  let s='<svg class="flow" viewBox="0 0 440 '+(F.length*60+10)+'" role="img" aria-label="Flowchart of the SMARTGYM algorithm"><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8"/></marker></defs>';
+  F.forEach((f,i)=>{const y=10+i*60;
+    s+='<rect x="20" y="'+y+'" width="270" height="40" rx="'+(i==0||i==F.length-1?20:4)+'"/><text x="155" y="'+(y+24)+'" text-anchor="middle">'+f[0]+'</text>';
+    if(i<F.length-1)s+='<line x1="155" y1="'+(y+40)+'" x2="155" y2="'+(y+58)+'" marker-end="url(#ar)"/>';
+    if(f[1])s+='<text class="lbl" x="160" y="'+(y+54)+'">Yes</text><line x1="290" y1="'+(y+20)+'" x2="318" y2="'+(y+20)+'" marker-end="url(#ar)"/><text class="lbl" x="294" y="'+(y+14)+'">No</text><g class="err"><rect x="320" y="'+y+'" width="112" height="40" rx="4"/><text x="376" y="'+(y+24)+'" text-anchor="middle" style="font-size:11px">'+f[1]+'</text></g>';
+  });
+  $("flowBox").innerHTML=s+'</svg>';
+}
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const p=b.dataset.p.split(",");["cap","prev","ent","ext"].forEach((id,i)=>$(id).value=p[i]);renderCrowd();renderSlots()});
+$("themeBtn").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark"};
+buildSlots();renderCrowd();renderWait();renderSlots();runTests();buildEquip();renderEquip();buildFlow();
+</script>
+</body>
+</html>
